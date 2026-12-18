@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>NEON INVADERS // ARCADE</title>
+  <style>
+    :root {
+      --bg: #060811;
+      --panel: #0e1326;
+      --player: #00f5d4;
+      --invader1: #ff2e88;
+      --invader2: #a855f7;
+      --invader3: #ffd60a;
+      --text: #e2e8f0;
+      --muted: #64748b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      height: 100%;
+    }
+
+    body {
+      background: radial-gradient(circle at top, #121a3a 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: "Courier New", Courier, monospace;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      overflow: hidden;
+    }
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 2px,
+        rgba(0, 0, 0, 0.16) 3px
+      );
+      pointer-events: none;
+      z-index: 10;
+    }
+
+    .arcade-cabinet {
+      position: relative;
+      z-index: 1;
+      background: var(--panel);
+      border: 2px solid #23305e;
+      border-radius: 12px;
+      padding: 14px;
+      box-shadow: 0 0 32px rgba(0, 245, 212, 0.14), inset 0 0 20px rgba(0, 0, 0, 0.65);
+      width: min(540px, 100%);
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid #23305e;
+      padding-bottom: 8px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      font-size: 1.05rem;
+      letter-spacing: 2px;
+      color: var(--player);
+      text-shadow: 0 0 8px rgba(0, 245, 212, 0.6);
+    }
+
+    .stats {
+      display: flex;
+      gap: 12px;
+      font-size: 0.8rem;
+    }
+
+    .stats strong {
+      color: var(--invader3);
+    }
+
+    .canvas-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: var(--bg);
+      border: 2px solid #1e2952;
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 8, 17, 0.86);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 12px;
+      padding: 20px;
+    }
+
+    .overlay.hidden {
+      display: none;
+    }
+
+    .overlay h2 {
+      font-size: 1.45rem;
+      letter-spacing: 3px;
+      color: var(--invader1);
+      text-shadow: 0 0 12px rgba(255, 46, 136, 0.7);
+    }
+
+    .overlay p {
+      font-size: 0.82rem;
+      color: #cbd5e1;
+      line-height: 1.45;
+    }
+
+    button {
+      background: transparent;
+      color: var(--player);
+      border: 2px solid var(--player);
+      padding: 9px 20px;
+      font-family: inherit;
+      font-size: 0.9rem;
+      font-weight: bold;
+      letter-spacing: 2px;
+      border-radius: 4px;
+      cursor: pointer;
+      text-transform: uppercase;
+      box-shadow: 0 0 12px rgba(0, 245, 212, 0.25);
+      transition: all 0.15s ease;
+    }
+
+    button:hover {
+      background: var(--player);
+      color: var(--bg);
+      box-shadow: 0 0 20px rgba(0, 245, 212, 0.6);
+    }
+
+    .touch-controls {
+      display: none;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 10px;
+    }
+
+    .touch-btn {
+      flex: 1;
+      padding: 12px 0;
+      font-size: 1rem;
+      border-color: #334155;
+      color: var(--text);
+      box-shadow: none;
+    }
+
+    .touch-btn.fire {
+      border-color: var(--invader1);
+      color: var(--invader1);
+      flex: 1.3;
+    }
+
+    @media (pointer: coarse) {
+      .touch-controls {
+        display: flex;
+      }
+    }
+
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: 10px;
+      font-size: 0.72rem;
+      color: var(--muted);
+      flex-wrap: wrap;
+    }
+
+    .mute-btn {
+      border: 1px solid #334155;
+      color: var(--muted);
+      padding: 3px 8px;
+      font-size: 0.68rem;
+      box-shadow: none;
+    }
+
+    .mute-btn:hover {
+      background: #1e293b;
+      color: var(--text);
+      box-shadow: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="arcade-cabinet">
+    <header>
+      <h1>NEON INVADERS</h1>
+      <div class="stats">
+        <span>SCORE <strong id="score">0</strong></span>
+        <span>WAVE <strong id="wave">1</strong></span>
+        <span>BEST <strong id="best">0</strong></span>
+      </div>
+    </header>
+
+    <div class="canvas-wrap">
+      <canvas id="game" width="480" height="360"></canvas>
+      <div id="overlay" class="overlay">
+        <h2 id="overlay-title">INSERT COIN</h2>
+        <p id="overlay-msg">Arrows / A-D to move &nbsp;|&nbsp; Space to fire.<br/>Clear the fleet before they breach!</p>
+        <button id="start-btn" type="button">START GAME</button>
+      </div>
+    </div>
+
+    <div class="touch-controls">
+      <button id="left-btn" class="touch-btn" type="button">◀</button>
+      <button id="fire-btn" class="touch-btn fire" type="button">FIRE</button>
+      <button id="right-btn" class="touch-btn" type="button">▶</button>
+    </div>
+
+    <div class="footer">
+      <span id="lives-display">LIVES: ▲▲▲</span>
+      <span>P: PAUSE &nbsp;|&nbsp; R: RESTART</span>
+      <button id="mute-btn" class="mute-btn" type="button">SFX: ON</button>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      const scoreEl = document.getElementById("score");
+      const waveEl = document.getElementById("wave");
+      const bestEl = document.getElementById("best");
+      const livesEl = document.getElementById("lives-display");
+      const overlay = document.getElementById("overlay");
+      const overlayTitle = document.getElementById("overlay-title");
+      const overlayMsg = document.getElementById("overlay-msg");
+      const startBtn = document.getElementById("start-btn");
+      const muteBtn = document.getElementById("mute-btn");
+
+      const W = canvas.width;
+      const H = canvas.height;
+
+      let best = 0;
+      try {
+        best = parseInt(localStorage.getItem("neon_invaders_best") || "0", 10) || 0;
+      } catch (_) {}
+      bestEl.textContent = best;
+
+      let audioCtx = null;
+      let muted = false;
+
+      function playTone(freq, duration, type = "square", volume = 0.06, slideTo = null) {
+        if (muted) return;
+        try {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return;
+          if (!audioCtx) audioCtx = new AudioContextClass();
+          if (audioCtx.state === "suspended") audioCtx.resume();
+
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          if (slideTo) {
+            osc.frequency.exponentialRampToValueAtTime(slideTo, audioCtx.currentTime + duration);
+          }
+
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
+      }
+
+      const SPRITES = {
+        squid: [
+          ["001100", "011110", "111111", "101101", "111111", "010010"],
+          ["001100", "011110", "111111", "101101", "111111", "100001"]
+        ],
+        crab: [
+          ["100001", "011110", "110111", "111111", "010010", "100001"],
+          ["001100", "011110", "110111", "111111", "101101", "010010"]
+        ],
+        octopus: [
+          ["011110", "111111", "101101", "111111", "010010", "101101"],
+          ["011110", "111111", "101101", "111111", "101101", "010010"]
+        ]
+      };
+
+      const keys = { left: false, right: false, fire: false };
+
+      let state = "menu";
+      let score = 0;
+      let wave = 1;
+      let lives = 3;
+      let player = { x: W / 2, y: H - 28, w: 28, h: 16, speed: 4.2, invuln: 0 };
+      let bullets = [];
+      let enemyBullets = [];
+      let invaders = [];
+      let shields = [];
+      let particles = [];
+      let ufo = null;
+      let invDir = 1;
+      let invMoveTimer = 0;
+      let invFrame = 0;
+      let invFireTimer = 900;
+      let fireCooldown = 0;
+      let ufoTimer = 9000;
+      let marchToneIdx = 0;
+      const marchFreqs = [130, 115, 100, 88];
+
+      const stars = Array.from({ length: 45 }, () => ({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        s: Math.random() * 1.5 + 0.5,
+        a: Math.random() * 0.6 + 0.2
+      }));
+
+      function spawnParticles(x, y, color, count = 10) {
+        for (let i = 0; i < count; i++) {
+          const ang = Math.random() * Math.PI * 2;
+          const spd = 0.8 + Math.random() * 2.6;
+          particles.push({
+            x,
+            y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            life: 1,
+            color
+          });
+        }
+      }
+
+      function buildShields() {
+        const list = [];
+        const count = 4;
+        const spacing = W / (count + 1);
+        for (let i = 0; i < count; i++) {
+          const cx = spacing * (i + 1);
+          const cy = H - 72;
+          for (let r = 0; r < 3; r++) {
+            for (let c = 0; c < 6; c++) {
+              if (r === 2 && (c === 2 || c === 3)) continue;
+              list.push({ x: cx - 24 + c * 8, y: cy + r * 7, w: 8, h: 7, hp: 2 });
+            }
+          }
+        }
+        return list;
+      }
+
+      function buildInvaders() {
+        const list = [];
+        const rows = 4;
+        const cols = 9;
+        const gapX = 38;
+        const gapY = 28;
+        const startX = (W - (cols - 1) * gapX) / 2;
+        const startY = 46;
+
+        for (let r = 0; r < rows; r++) {
+          let type = "octopus", color = "#ff2e88", pts = 10;
+          if (r === 0) { type = "squid"; color = "#ffd60a"; pts = 30; }
+          else if (r === 1) { type = "crab"; color = "#a855f7"; pts = 20; }
+
+          for (let c = 0; c < cols; c++) {
+            list.push({
+              x: startX + c * gapX,
+              y: startY + r * gapY,
+              w: 24,
+              h: 18,
+              type,
+              color,
+              pts
+            });
+          }
+        }
+        return list;
+      }
+
+      function resetWave() {
+        invaders = buildInvaders();
+        enemyBullets = [];
+        bullets = [];
+        invDir = 1;
+        invMoveTimer = 0;
+        invFireTimer = Math.max(450, 1100 - wave * 80);
+        ufo = null;
+        ufoTimer = 8000 + Math.random() * 6000;
+        if (wave === 1) shields = buildShields();
+      }
+
+      function updateLivesUI() {
+        livesEl.textContent = "LIVES: " + "▲".repeat(Math.max(0, lives));
+      }
+
+      function startGame() {
+        score = 0;
+        wave = 1;
+        lives = 3;
+        player = { x: W / 2, y: H - 28, w: 28, h: 16, speed: 4.2, invuln: 0 };
+        particles = [];
+        scoreEl.textContent = score;
+        waveEl.textContent = wave;
+        updateLivesUI();
+        resetWave();
+        state = "playing";
+        overlay.classList.add("hidden");
+        playTone(330, 0.08, "square", 0.06, 660);
+      }
+
+      function gameOver() {
+        state = "gameover";
+        playTone(180, 0.35, "sawtooth", 0.1, 45);
+        if (score > best) {
+          best = score;
+          try {
+            localStorage.setItem("neon_invaders_best", String(best));
+          } catch (_) {}
+          bestEl.textContent = best;
+          overlayTitle.textContent = "NEW HIGH SCORE!";
+          overlayMsg.textContent = `Score: ${score} — Wave ${wave}`;
+        } else {
+          overlayTitle.textContent = "GAME OVER";
+          overlayMsg.textContent = `Final Score: ${score} — Wave ${wave}`;
+        }
+        startBtn.textContent = "PLAY AGAIN";
+        overlay.classList.remove("hidden");
+      }
+
+      function rectHit(a, b) {
+        return (
+          a.x < b.x + b.w &&
+          a.x + a.w > b.x &&
+          a.y < b.y + b.h &&
+          a.y + a.h > b.y
+        );
+      }
+
+      function update(dt) {
+        if (keys.left) player.x -= player.speed;
+        if (keys.right) player.x += player.speed;
+        player.x = Math.max(player.w / 2 + 8, Math.min(W - player.w / 2 - 8, player.x));
+
+        if (player.invuln > 0) player.invuln -= dt;
+        if (fireCooldown > 0) fireCooldown -= dt;
+
+        if (keys.fire && fireCooldown <= 0 && bullets.length < 2) {
+          bullets.push({ x: player.x - 2, y: player.y - 12, w: 4, h: 10, vy: -7 });
+          fireCooldown = 240;
+          playTone(680, 0.07, "square", 0.04, 240);
+        }
+
+        for (let i = bullets.length - 1; i >= 0; i--) {
+          const b = bullets[i];
+          b.y += b.vy;
+          if (b.y + b.h < 0) {
+            bullets.splice(i, 1);
+            continue;
+          }
+
+          if (ufo && rectHit(b, ufo)) {
+            const bonus = 100 + Math.floor(Math.random() * 3) * 50;
+            score += bonus;
+            scoreEl.textContent = score;
+            spawnParticles(ufo.x + ufo.w / 2, ufo.y + ufo.h / 2, "#ffd60a", 18);
+            playTone(880, 0.14, "triangle", 0.08, 1320);
+            ufo = null;
+            bullets.splice(i, 1);
+            continue;
+          }
+
+          let hitShield = false;
+          for (let s = shields.length - 1; s >= 0; s--) {
+            if (rectHit(b, shields[s])) {
+              shields[s].hp--;
+              if (shields[s].hp <= 0) shields.splice(s, 1);
+              bullets.splice(i, 1);
+              hitShield = true;
+              break;
+            }
+          }
+          if (hitShield) continue;
+
+          for (let j = invaders.length - 1; j >= 0; j--) {
+            const inv = invaders[j];
+            const box = { x: inv.x - inv.w / 2, y: inv.y - inv.h / 2, w: inv.w, h: inv.h };
+            if (rectHit(b, box)) {
+              score += inv.pts;
+              scoreEl.textContent = score;
+              spawnParticles(inv.x, inv.y, inv.color, 12);
+              playTone(300 + inv.pts * 4, 0.08, "sawtooth", 0.05, 110);
+              invaders.splice(j, 1);
+              bullets.splice(i, 1);
+              break;
+            }
+          }
+        }
+
+        if (invaders.length === 0) {
+          wave++;
+          waveEl.textContent = wave;
+          playTone(440, 0.1, "square", 0.06, 880);
+          resetWave();
+          return;
+        }
+
+        const speedFactor = Math.max(0.22, invaders.length / 36);
+        const stepDelay = Math.max(110, (680 - wave * 45) * speedFactor);
+        invMoveTimer += dt;
+        if (invMoveTimer >= stepDelay) {
+          invMoveTimer = 0;
+          invFrame = 1 - invFrame;
+          let hitEdge = false;
+          const stepX = 10;
+
+          for (const inv of invaders) {
+            inv.x += stepX * invDir;
+            if (inv.x < 24 || inv.x > W - 24) hitEdge = true;
+          }
+          if (hitEdge) {
+            invDir *= -1;
+            for (const inv of invaders) {
+              inv.y += 14;
+              if (inv.y + inv.h / 2 >= H - 44) {
+                gameOver();
+                return;
+              }
+            }
+          }
+          playTone(marchFreqs[marchToneIdx % 4], 0.04, "square", 0.025);
+          marchToneIdx++;
+        }
+
+        invFireTimer -= dt;
+        if (invFireTimer <= 0 && invaders.length > 0) {
+          const shooter = invaders[Math.floor(Math.random() * invaders.length)];
+          enemyBullets.push({
+            x: shooter.x - 2,
+            y: shooter.y + 8,
+            w: 4,
+            h: 10,
+            vy: 3.4 + Math.min(2, wave * 0.25)
+          });
+          invFireTimer = Math.max(380, 1150 - wave * 90) + Math.random() * 400;
+        }
+
+        const pBox = { x: player.x - player.w / 2, y: player.y - player.h / 2, w: player.w, h: player.h };
+        for (let i = enemyBullets.length - 1; i >= 0; i--) {
+          const eb = enemyBullets[i];
+          eb.y += eb.vy;
+          if (eb.y > H) {
+            enemyBullets.splice(i, 1);
+            continue;
+          }
+
+          let hitShield = false;
+          for (let s = shields.length - 1; s >= 0; s--) {
+            if (rectHit(eb, shields[s])) {
+              shields[s].hp--;
+              if (shields[s].hp <= 0) shields.splice(s, 1);
+              enemyBullets.splice(i, 1);
+              hitShield = true;
+              break;
+            }
+          }
+          if (hitShield) continue;
+
+          if (player.invuln <= 0 && rectHit(eb, pBox)) {
+            enemyBullets.splice(i, 1);
+            lives--;
+            updateLivesUI();
+            spawnParticles(player.x, player.y, "#00f5d4", 20);
+            playTone(150, 0.22, "sawtooth", 0.09, 50);
+            if (lives <= 0) {
+              gameOver();
+              return;
+            } else {
+              player.invuln = 1600;
+            }
+          }
+        }
+
+        if (!ufo) {
+          ufoTimer -= dt;
+          if (ufoTimer <= 0) {
+            const fromLeft = Math.random() < 0.5;
+            ufo = {
+              x: fromLeft ? -36 : W + 4,
+              y: 20,
+              w: 32,
+              h: 14,
+              vx: fromLeft ? 2.1 : -2.1
+            };
+            ufoTimer = 12000 + Math.random() * 8000;
+          }
+        } else {
+          ufo.x += ufo.vx;
+          if (ufo.x < -45 || ufo.x > W + 45) ufo = null;
+        }
+
+        for (let i = particles.length - 1; i >= 0; i--) {
+          const p = particles[i];
+          p.x += p.vx;
+          p.y += p.vy;
+          p.life -= 0.035;
+          if (p.life <= 0) particles.splice(i, 1);
+        }
+      }
+
+      function drawSprite(sprite, cx, cy, size, color) {
+        ctx.fillStyle = color;
+        const rows = sprite.length;
+        const cols = sprite[0].length;
+        const startX = cx - (cols * size) / 2;
+        const startY = cy - (rows * size) / 2;
+        for (let r = 0; r < rows; r++) {
+          for (let c = 0; c < cols; c++) {
+            if (sprite[r][c] === "1") {
+              ctx.fillRect(startX + c * size, startY + r * size, size, size);
+            }
+          }
+        }
+      }
+
+      function draw() {
+        ctx.fillStyle = "#060811";
+        ctx.fillRect(0, 0, W, H);
+
+        for (const st of stars) {
+          ctx.fillStyle = `rgba(226, 232, 240, ${st.a})`;
+          ctx.fillRect(st.x, st.y, st.s, st.s);
+        }
+
+        ctx.strokeStyle = "#1e2952";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(0, H - 14);
+        ctx.lineTo(W, H - 14);
+        ctx.stroke();
+
+        if (state === "menu") return;
+
+        for (const s of shields) {
+          ctx.fillStyle = s.hp === 2 ? "#22c55e" : "#15803d";
+          ctx.fillRect(s.x, s.y, s.w - 1, s.h - 1);
+        }
+
+        if (player.invuln <= 0 || Math.floor(performance.now() / 80) % 2 === 0) {
+          ctx.save();
+          ctx.fillStyle = "#00f5d4";
+          ctx.shadowColor = "#00f5d4";
+          ctx.shadowBlur = 10;
+          ctx.fillRect(player.x - 14, player.y - 2, 28, 8);
+          ctx.fillRect(player.x - 8, player.y - 7, 16, 5);
+          ctx.fillRect(player.x - 2, player.y - 12, 4, 5);
+          ctx.restore();
+        }
+
+        for (const inv of invaders) {
+          ctx.save();
+          ctx.shadowColor = inv.color;
+          ctx.shadowBlur = 6;
+          drawSprite(SPRITES[inv.type][invFrame], inv.x, inv.y, 3.2, inv.color);
+          ctx.restore();
+        }
+
+        if (ufo) {
+          ctx.save();
+          ctx.fillStyle = "#ffd60a";
+          ctx.shadowColor = "#ffd60a";
+          ctx.shadowBlur = 10;
+          ctx.fillRect(ufo.x + 8, ufo.y, 16, 5);
+          ctx.fillRect(ufo.x + 2, ufo.y + 5, 28, 6);
+          ctx.fillStyle = "#060811";
+          ctx.fillRect(ufo.x + 7, ufo.y + 7, 3, 3);
+          ctx.fillRect(ufo.x + 15, ufo.y + 7, 3, 3);
+          ctx.fillRect(ufo.x + 23, ufo.y + 7, 3, 3);
+          ctx.restore();
+        }
+
+        ctx.fillStyle = "#b5fff5";
+        for (const b of bullets) ctx.fillRect(b.x, b.y, b.w, b.h);
+
+        ctx.fillStyle = "#ff2e88";
+        for (const eb of enemyBullets) ctx.fillRect(eb.x, eb.y, eb.w, eb.h);
+
+        for (const p of particles) {
+          ctx.save();
+          ctx.globalAlpha = p.life;
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - 2, p.y - 2, 4, 4);
+          ctx.restore();
+        }
+      }
+
+      let lastTime = performance.now();
+      function loop(now) {
+        const dt = Math.min(50, now - lastTime);
+        lastTime = now;
+        if (state === "playing") update(dt);
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      document.addEventListener("keydown", (e) => {
+        const k = e.key.toLowerCase();
+        if (["arrowleft", "arrowright", " ", "arrowup", "arrowdown"].includes(k)) e.preventDefault();
+        if (k === "arrowleft" || k === "a") keys.left = true;
+        if (k === "arrowright" || k === "d") keys.right = true;
+        if (k === " ") keys.fire = true;
+        if (k === "p" && (state === "playing" || state === "paused")) {
+          state = state === "playing" ? "paused" : "playing";
+          overlayTitle.textContent = "PAUSED";
+          overlayMsg.textContent = "Press P to resume";
+          startBtn.textContent = "RESUME";
+          overlay.classList.toggle("hidden", state === "playing");
+        }
+        if (k === "r") startGame();
+      });
+
+      document.addEventListener("keyup", (e) => {
+        const k = e.key.toLowerCase();
+        if (k === "arrowleft" || k === "a") keys.left = false;
+        if (k === "arrowright" || k === "d") keys.right = false;
+        if (k === " ") keys.fire = false;
+      });
+
+      const bindHold = (id, key) => {
+        const el = document.getElementById(id);
+        el.addEventListener("touchstart", (e) => { e.preventDefault(); keys[key] = true; });
+        el.addEventListener("touchend", (e) => { e.preventDefault(); keys[key] = false; });
+        el.addEventListener("mousedown", () => { keys[key] = true; });
+        el.addEventListener("mouseup", () => { keys[key] = false; });
+        el.addEventListener("mouseleave", () => { keys[key] = false; });
+      };
+      bindHold("left-btn", "left");
+      bindHold("right-btn", "right");
+      bindHold("fire-btn", "fire");
+
+      startBtn.addEventListener("click", () => {
+        if (state === "paused") {
+          state = "playing";
+          overlay.classList.add("hidden");
+        } else {
+          startGame();
+        }
+      });
+
+      muteBtn.addEventListener("click", () => {
+        muted = !muted;
+        muteBtn.textContent = muted ? "SFX: OFF" : "SFX: ON";
+      });
+
+      requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
